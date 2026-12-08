@@ -24,6 +24,14 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data.setdefault("status", '待测')
     data.setdefault("note", "")
     data.setdefault("actor", "system")
+    from services.vacure_gate import el_candidates, vacuum_evidence
+    if data.get("batch_no"):
+        batch_no = str(data["batch_no"])
+        ev = vacuum_evidence(batch_no)
+        if not ev["qualified"]:
+            raise ValueError(ev["block"] or "真空未达标：隐裂检测席拉不到固化完成集合")
+        if batch_no not in {c["batch_no"] for c in el_candidates()}:
+            raise ValueError("固化未完成：隐裂检测席拉不到固化完成集合")
     if data.get("el_no") in (None, ""):
         raise ValueError("el_no不能为空")
     if data.get("batch_no") in (None, ""):
@@ -89,6 +97,12 @@ def summarize() -> dict[str, Any]:
         st = str(r.get("status") or "未知")
         by[st] = by.get(st, 0) + 1
     return {"title": "EL检测", "total": len(rows), "by_status": by}
+
+
+def candidates() -> list[dict[str, Any]]:
+    """隐裂检测候补：只认固化完成且真空读点达标的过关集合。"""
+    from services.vacure_gate import el_candidates
+    return el_candidates()
 
 
 def page_bundle() -> dict[str, Any]:

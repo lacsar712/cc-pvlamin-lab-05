@@ -26,10 +26,16 @@ def transition_note(table: str, old: str, new: str) -> str:
 
 
 def policy_bundle() -> dict:
+    from services.vacure_gate import VACUUM_MBAR_LIMIT
     return {
         "product": 'cc-pvlamin-lab',
         "title": '光伏层压台',
         "chain": '玻璃到料 → 串焊排版 → 层压批 → 抽真空段 → 固化温区 → EL 检测 → 边框封装 → 出厂层压签',
         "forbid": '硫化Tc90/生胎入模/鞣制灰碱/游丝位差/试块标养/F0杀菌/窑火入窑',
         "tables": list(ALLOWED.keys()),
+        "vacure_gate": {
+            "mbar_limit": VACUUM_MBAR_LIMIT,
+            "rule": "真空读点 mbar 未达门槛前，禁止固化温区写口、EL 候补与边框预排；低真空开固化意图入只读归档",
+            "close_cure": "真空指标未达标：固化温区席灰、隐裂检测席不可拉取、边框禁止预排",
+        },
     }

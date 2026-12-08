@@ -32,6 +32,10 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("seal_mm不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    from services.vacure_gate import readiness as _vacure_ready
+    _ready = _vacure_ready(str(data["batch_no"]))
+    if not _ready["lights"]["frame"]["allow_pre"]:
+        raise ValueError("真空未达标：边框工位禁止预排")
     data["seal_mm"] = float(data["seal_mm"])
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()

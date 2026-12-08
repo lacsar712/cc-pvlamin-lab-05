@@ -20,6 +20,9 @@ def get_item(item_id: int) -> dict[str, Any] | None:
 
 
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
+    """固化温区写口：真空未达标整笔拒写；达标时温区主边与真空血缘边同事务同写。"""
+    from services.vacure_gate import VACUUM_MBAR_LIMIT, vacuum_evidence
+
     data = dict(payload or {})
     data.setdefault("status", '升温中')
     data.setdefault("note", "")
@@ -36,17 +39,35 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"
+    batch_no = str(data["batch_no"])
     cols = ['zone_no', 'batch_no', 'hold_c', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
     with connect() as conn:
+        # 写锁串行化：同批并发开固化仅一笔成功。
+        conn.execute("BEGIN IMMEDIATE")
+        ev = vacuum_evidence(batch_no, conn)
+        if not ev["qualified"]:
+            conn.rollback()
+            raise ValueError(ev["block"] or "真空未达标，固化温区写口关闭")
+        dup = conn.execute("SELECT id FROM cure_zone WHERE batch_no=?", (batch_no,)).fetchone()
+        if dup:
+            conn.rollback()
+            raise ValueError("该批次已开固化（争用），重复开固化被拒")
         cur = conn.execute(
             "INSERT INTO cure_zone (" + ", ".join(cols) + ") VALUES (" + ph + ")",
             values,
         )
-        conn.commit()
         item_id = int(cur.lastrowid)
+        conn.execute(
+            "INSERT INTO cure_vac_link(zone_no,batch_no,cure_id,vac_no,mbar,limit_mbar,actor,created_at)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (data["zone_no"], batch_no, item_id, ev["vac_no"], ev["mbar"],
+             VACUUM_MBAR_LIMIT, data["actor"], data["created_at"]),
+        )
+        conn.commit()
     audit("cure_zone", item_id, "create", "固化温区写入", actor)
+    audit("cure_vac_link", item_id, "create", "真空达标血缘边同写", actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("写入后读取失败")
@@ -61,6 +82,11 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    if status == "已完成":
+        from services.vacure_gate import vacuum_evidence
+        ev = vacuum_evidence(str(old.get("batch_no") or ""))
+        if not ev["qualified"]:
+            raise ValueError(ev["block"] or "真空未达标：固化完成态写口关闭")
     with connect() as conn:
         conn.execute(
             "UPDATE cure_zone SET status=?, updated_at=? WHERE id=?",

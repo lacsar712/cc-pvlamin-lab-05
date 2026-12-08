@@ -15,6 +15,8 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <p id="policy-rule" class="muted">固化策略加载中…</p>
+    <div id="vacure-banner" class="flash hidden"></div>
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>
@@ -39,7 +41,9 @@
       <div class="row">
         <label>引用键<input id="cross-ref" placeholder="批号/引用" /></label>
         <button type="button" id="btn-cross">联读</button>
+        <button type="button" id="btn-vacure">真空/固化依赖核对</button>
       </div>
+      <div id="vacure-lights" class="muted"></div>
       <pre id="cross-out" class="mono"></pre>
       <div id="readiness-box" class="muted" style="margin-top:10px"></div>
     </section>

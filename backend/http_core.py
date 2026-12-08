@@ -129,6 +129,53 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return json_bytes({"error": "未登录"}, 401) + (None, None, None)
         return json_bytes(gate.board()) + (None, None, None)
 
+    if method == "GET" and path == "/api/vacure/readiness":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import vacure_gate
+        return json_bytes(vacure_gate.readiness(req.query.get("batch_no") or "")) + (None, None, None)
+    if method == "GET" and path == "/api/vacure/evidence":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import vacure_gate
+        return json_bytes(vacure_gate.vacuum_evidence(req.query.get("batch_no") or "")) + (None, None, None)
+    if method == "GET" and path == "/api/els/candidates":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import els_svc
+        return json_bytes({"items": els_svc.candidates()}) + (None, None, None)
+    if method == "GET" and path == "/api/vacure/candidates":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import vacure_gate
+        return json_bytes({"items": vacure_gate.el_candidates()}) + (None, None, None)
+    if method == "GET" and path == "/api/vacure/archive":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import vacure_gate
+        return json_bytes({"items": vacure_gate.archived_intents()}) + (None, None, None)
+    if method == "POST" and path == "/api/vacure/intent":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        from services import vacure_gate
+        try:
+            res = vacure_gate.record_cure_intent(body or {}, u["username"])
+        except ValueError as e:
+            return json_bytes({"error": str(e)}, 400) + (None, None, None)
+        return json_bytes(res) + (None, None, None)
+
     from services import API_MAP
     for slug, modname in API_MAP.items():
         base = f"/api/{slug}"

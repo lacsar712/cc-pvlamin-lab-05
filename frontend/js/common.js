@@ -37,7 +37,39 @@ window.PV = {
         el.querySelectorAll("input,button,select").forEach(i => i.disabled = true);
       });
     }
+    this.renderPolicyRule();
     this.renderChainHint();
+  },
+  renderPolicyRule() {
+    const box = document.getElementById("policy-rule");
+    if (!box) return;
+    this.get("/api/policy").then((p) => {
+      const g = p.vacure_gate || {};
+      box.textContent = "固化策略 · 真空门槛 mbar<=" + (g.mbar_limit ?? "?") + " · " + (g.rule || "");
+    }).catch(() => {});
+  },
+  renderVacureLights(el, ready) {
+    if (!el || !ready) return;
+    const lights = ready.lights || {};
+    const label = { vacuum: "真空读点", sampling: "抽检水线", cure: "固化温区席", el: "隐裂依赖候补", frame: "边框预排" };
+    el.innerHTML = Object.keys(lights).map((k) => {
+      const L = lights[k] || {};
+      const ok = L.light === "green";
+      return `<span class="chip ${ok ? "ok" : "warn"}" data-light="${k}" data-state="${ok ? "green" : "red"}">${label[k] || k}: ${ok ? "绿灯" : "红灯"}</span>`;
+    }).join(" ") + (ready.messages && ready.messages.length
+      ? `<ul>${ready.messages.map((m) => `<li class="muted">${m}</li>`).join("")}</ul>`
+      : `<p class="muted">真空达标，下游席面一致放行。</p>`);
+  },
+  async vacureCheck(batchNo) {
+    const data = await this.get("/api/vacure/readiness?batch_no=" + encodeURIComponent(batchNo || ""));
+    this.renderVacureLights(document.getElementById("vacure-lights"), data);
+    const banner = document.getElementById("vacure-banner");
+    if (banner) {
+      banner.textContent = data.qualified ? "真空达标 · 固化温区写口开启" : "真空未达标 · 固化温区写口关闭";
+      banner.classList.toggle("err", !data.qualified);
+      banner.classList.remove("hidden");
+    }
+    return data;
   },
   renderChainHint() {
     const box = document.getElementById("triage-hint");

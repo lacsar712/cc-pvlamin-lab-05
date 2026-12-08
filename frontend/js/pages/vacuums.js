@@ -23,6 +23,14 @@
         await refresh();
       } catch (ex) { PV.flash(ex, true); }
     };
+    document.getElementById("btn-vacure").onclick = async () => {
+      try {
+        const ref = document.getElementById("cross-ref").value.trim();
+        const data = await PV.vacureCheck(ref);
+        const box = document.getElementById("summary-box");
+        if (box) box.textContent = JSON.stringify(data, null, 2);
+      } catch (ex) { PV.flash(ex, true); }
+    };
     document.getElementById("btn-cross").onclick = async () => {
       try {
         const ref = document.getElementById("cross-ref").value.trim();

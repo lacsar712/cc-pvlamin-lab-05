@@ -8,9 +8,25 @@
     const sum = await PV.get(api + "/summary");
     document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
   }
+  async function showCandidates() {
+    const box = document.getElementById("candidates-box");
+    if (!box) return;
+    const data = await PV.get("/api/els/candidates");
+    const rows = data.items || [];
+    if (!rows.length) {
+      box.innerHTML = '<span class="chip warn">隐裂检测席：无固化完成且真空达标的可检批次</span>';
+      return;
+    }
+    box.innerHTML = rows.map((r) =>
+      `<span class="chip ok">可检 · ${r.batch_no} · ${r.zone_no} · mbar=${r.mbar}</span>`
+    ).join(" ");
+  }
   function bind() {
     PV.wireChrome();
-    document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => PV.flash(e, true));
+    document.getElementById("btn-refresh").onclick = async () => {
+      try { await refresh(); await showCandidates(); } catch (e) { PV.flash(e, true); }
+    };
+    showCandidates().catch(() => {});
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -21,6 +37,15 @@
         PV.flash(title + "已写入", false);
         e.target.reset();
         await refresh();
+        await showCandidates();
+      } catch (ex) { PV.flash(ex, true); }
+    };
+    document.getElementById("btn-vacure").onclick = async () => {
+      try {
+        const ref = document.getElementById("cross-ref").value.trim();
+        const data = await PV.vacureCheck(ref);
+        const box = document.getElementById("summary-box");
+        if (box) box.textContent = JSON.stringify(data, null, 2);
       } catch (ex) { PV.flash(ex, true); }
     };
     document.getElementById("btn-cross").onclick = async () => {

@@ -33,6 +33,12 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
     data["mbar"] = float(data["mbar"])
+    # 真空读点本身即门槛观测点：本次写入的 mbar 未达标即挂阻挡文案。
+    from services.vacure_gate import LOW_VAC_MSG, VACUUM_MBAR_LIMIT
+    data["note"] = data.get("note") or ""
+    if data["mbar"] > VACUUM_MBAR_LIMIT:
+        _blk = LOW_VAC_MSG.format(mbar=data['mbar'], limit=VACUUM_MBAR_LIMIT)
+        data["note"] = (data["note"] + " | " + _blk).strip(" |")
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or data.get("actor") or "system"

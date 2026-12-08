@@ -34,7 +34,24 @@ def _token_from(request) -> str | None:
     try:
         headers = request.headers
         if hasattr(headers, "get"):
-            return _norm_token(headers.get(TOKEN_HDR) or headers.get(TOKEN_HDR.lower()))
+            t = _norm_token(
+                headers.get(TOKEN_HDR)
+                or headers.get(TOKEN_HDR.lower())
+                or headers.get(TOKEN_HDR.upper())
+                or headers.get(TOKEN_HDR.title())
+            )
+            if t:
+                return t
+            # falcon 会把头名规范成大写，逐键大小写不敏感兜底。
+            try:
+                items = headers.items() if hasattr(headers, "items") else []
+            except Exception:
+                items = []
+            for k, v in items:
+                if str(k).lower() == TOKEN_HDR.lower():
+                    t = _norm_token(v)
+                    if t:
+                        return t
     except Exception:
         pass
     return None

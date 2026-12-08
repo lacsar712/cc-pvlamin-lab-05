@@ -107,6 +107,32 @@ CREATE TABLE IF NOT EXISTS audit_log(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   table_name TEXT, row_id INTEGER, action TEXT, detail TEXT, actor TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS cure_vac_link(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zone_no TEXT NOT NULL,
+  batch_no TEXT NOT NULL,
+  cure_id INTEGER NOT NULL,
+  vac_no TEXT,
+  mbar REAL NOT NULL,
+  limit_mbar REAL NOT NULL,
+  actor TEXT,
+  created_at TEXT
+);
+CREATE TABLE IF NOT EXISTS cure_intent_archive(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zone_no TEXT,
+  batch_no TEXT NOT NULL,
+  hold_c REAL,
+  qualified INTEGER NOT NULL DEFAULT 0,
+  read_only INTEGER NOT NULL DEFAULT 1,
+  reason TEXT,
+  block TEXT,
+  mbar REAL,
+  limit_mbar REAL,
+  actor TEXT,
+  payload TEXT,
+  created_at TEXT
+);
 """
 
 
@@ -116,7 +142,7 @@ def now_iso() -> str:
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -124,6 +150,14 @@ def connect() -> sqlite3.Connection:
 def ensure_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # 同批仅一条固化主边：并发开固化的库级兜底。
+        try:
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_cure_zone_batch ON cure_zone(batch_no)"
+            )
+        except sqlite3.OperationalError:
+            # 旧库已有同批多行，保留历史，靠应用层 BEGIN IMMEDIATE 判重。
+            pass
         conn.commit()
 
 
